@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""Research Agent — CLI entry point.
+
+Usage:
+    python main.py "What are the latest techniques for reducing LLM hallucinations?"
+    python main.py --quiet "History of the Roman Empire"
+    python main.py  # interactive mode
+"""
+
+import argparse
+import sys
+
+from agent.core import ResearchAgent
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Research Agent — autonomously searches the web and saves structured notes.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  python main.py "What are the latest LLM alignment techniques?"
+  python main.py --quiet "Rust vs Go performance comparison 2025"
+  python main.py                    # starts interactive session
+        """,
+    )
+    parser.add_argument(
+        "query",
+        nargs="?",
+        help="Research question or topic (omit for interactive mode)",
+    )
+    parser.add_argument(
+        "--quiet", "-q",
+        action="store_true",
+        help="Suppress tool-call progress output",
+    )
+    return parser.parse_args()
+
+
+def run_once(agent: ResearchAgent, query: str, verbose: bool) -> None:
+    print(f"\nResearching: {query!r}\n{'─' * 60}")
+    answer = agent.research(query, verbose=verbose)
+    print(f"\n{'─' * 60}\n{answer}")
+
+
+def interactive_mode(agent: ResearchAgent, verbose: bool) -> None:
+    print("Research Agent — interactive mode. Type 'exit' or Ctrl-C to quit.\n")
+    while True:
+        try:
+            query = input("Query> ").strip()
+        except (KeyboardInterrupt, EOFError):
+            print("\nBye!")
+            break
+
+        if not query:
+            continue
+        if query.lower() in ("exit", "quit", "q"):
+            print("Bye!")
+            break
+
+        run_once(agent, query, verbose)
+
+        follow_up = input("\nGo deeper on any section? (enter a follow-up or press Enter to skip): ").strip()
+        if follow_up:
+            run_once(agent, follow_up, verbose)
+
+
+def main():
+    args = parse_args()
+    verbose = not args.quiet
+
+    try:
+        agent = ResearchAgent()
+    except EnvironmentError as e:
+        print(f"Error: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    if args.query:
+        run_once(agent, args.query, verbose)
+    else:
+        interactive_mode(agent, verbose)
+
+
+if __name__ == "__main__":
+    main()

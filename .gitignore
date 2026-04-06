@@ -1,0 +1,12 @@
+# cache
+.pytest_cache/
+__pycache__/
+
+# dev-corner
+dev-corner/
+
+# environments
+.env
+.venv
+
+.claude/
