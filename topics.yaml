@@ -1,0 +1,15 @@
+# Digest topics — one research query per entry.
+# Run `python digest.py` to research all topics and save notes.
+#
+# Schedule examples:
+#   Windows Task Scheduler:
+#     Action: python C:\path\to\research-agent\digest.py
+#     Trigger: Daily at 07:00
+#
+#   Linux/macOS cron (every day at 7am):
+#     0 7 * * * cd /path/to/research-agent && python digest.py >> logs/digest.log 2>&1
+
+topics:
+  - "Latest AI research papers this week"
+  - "Python ecosystem news and releases 2026"
+  - "Cybersecurity vulnerabilities and patches this week"

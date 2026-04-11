@@ -148,3 +148,139 @@ def list_saved_notes() -> list[str]:
     NOTES_DIR.mkdir(parents=True, exist_ok=True)
     notes = [f.name for f in sorted(NOTES_DIR.glob("*.md"))]
     return notes if notes else ["No notes saved yet."]
+
+
+@tool
+def search_saved_notes(query: str) -> str:
+    """Search the content of previously saved research notes for a query.
+
+    Use this BEFORE searching the web — if relevant research already exists
+    locally, return it directly rather than re-fetching the same information.
+
+    Performs case-insensitive keyword search across all note files and returns
+    matching excerpts with the source filename.
+
+    In a production system this would use vector embeddings (e.g. FAISS +
+    sentence-transformers) for semantic similarity rather than keyword matching.
+
+    Args:
+        query: Keywords or phrase to search for in saved notes.
+
+    Returns:
+        Matching excerpts from notes, or a message if nothing is found.
+    """
+    NOTES_DIR.mkdir(parents=True, exist_ok=True)
+    notes = sorted(NOTES_DIR.glob("*.md"))
+    if not notes:
+        return "No saved notes found."
+
+    keywords = [w.lower() for w in query.split() if len(w) > 2]
+    if not keywords:
+        return "Query too short to search."
+
+    results = []
+    for note_path in notes:
+        try:
+            text = note_path.read_text(encoding="utf-8")
+        except OSError:
+            continue
+
+        lines = text.splitlines()
+        matched_lines = []
+        for i, line in enumerate(lines):
+            line_lower = line.lower()
+            if any(kw in line_lower for kw in keywords):
+                # Return a small window of context around the match
+                start = max(0, i - 1)
+                end = min(len(lines), i + 3)
+                matched_lines.append("\n".join(lines[start:end]))
+
+        if matched_lines:
+            # Deduplicate and cap excerpts per file to avoid flooding context
+            seen = set()
+            unique = []
+            for excerpt in matched_lines:
+                if excerpt not in seen:
+                    seen.add(excerpt)
+                    unique.append(excerpt)
+            excerpt_block = "\n---\n".join(unique[:5])
+            results.append(f"### From: {note_path.name}\n{excerpt_block}")
+
+    if not results:
+        return f"No saved notes matched '{query}'."
+
+    return "\n\n".join(results)
+
+
+@tool
+def export_to_pdf(filename: str) -> str:
+    """Export a saved markdown note to a PDF file in the notes directory.
+
+    Reads the .md file, renders it as a styled PDF using fpdf2, and saves
+    the PDF alongside the source note.
+
+    In a production system you might use weasyprint (full CSS support) or
+    pandoc for richer typography — fpdf2 is chosen here for zero system
+    dependencies (pure Python).
+
+    Args:
+        filename: The markdown filename to export (e.g. 'hallucinations-2026-04-06.md').
+                  The .md extension is optional.
+
+    Returns:
+        Confirmation message with the PDF file path.
+    """
+    try:
+        from fpdf import FPDF  # type: ignore
+    except ImportError:
+        return "[export_to_pdf] fpdf2 not installed. Run: pip install fpdf2"
+
+    NOTES_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Normalise filename
+    if not filename.endswith(".md"):
+        filename += ".md"
+    filename = re.sub(r'[<>:"/\\|?*]', "-", filename.strip())
+
+    source = NOTES_DIR / filename
+    if not source.exists():
+        return f"[export_to_pdf] File not found: {source}"
+
+    lines = source.read_text(encoding="utf-8").splitlines()
+
+    pdf = FPDF()
+    pdf.set_auto_page_break(auto=True, margin=15)
+    pdf.add_page()
+    pdf.set_margins(20, 20, 20)
+
+    for line in lines:
+        stripped = line.strip()
+
+        if stripped.startswith("# "):          # H1
+            pdf.set_font("Helvetica", style="B", size=18)
+            pdf.multi_cell(0, 10, stripped[2:])
+            pdf.ln(2)
+        elif stripped.startswith("## "):       # H2
+            pdf.ln(3)
+            pdf.set_font("Helvetica", style="B", size=14)
+            pdf.multi_cell(0, 8, stripped[3:])
+            pdf.ln(1)
+        elif stripped.startswith("### "):      # H3
+            pdf.ln(2)
+            pdf.set_font("Helvetica", style="BI", size=12)
+            pdf.multi_cell(0, 7, stripped[4:])
+        elif stripped.startswith("- "):        # bullet
+            pdf.set_font("Helvetica", size=11)
+            pdf.multi_cell(0, 6, f"  \u2022  {stripped[2:]}")
+        elif stripped.startswith("*") and stripped.endswith("*"):  # italic metadata
+            pdf.set_font("Helvetica", style="I", size=10)
+            pdf.multi_cell(0, 6, stripped.strip("*"))
+        elif stripped == "":                   # blank line
+            pdf.ln(3)
+        else:                                  # body text
+            pdf.set_font("Helvetica", size=11)
+            pdf.multi_cell(0, 6, stripped)
+
+    pdf_path = NOTES_DIR / filename.replace(".md", ".pdf")
+    pdf.output(str(pdf_path))
+    return f"PDF exported to: {pdf_path}"
