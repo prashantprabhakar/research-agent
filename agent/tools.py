@@ -1,15 +1,13 @@
 """Tool implementations for the research agent."""
 
-import os
 import re
 import time
-from datetime import date
 from pathlib import Path
-from typing import Optional
 
 import httpx
 from bs4 import BeautifulSoup
 from ddgs import DDGS
+from langchain_core.tools import tool
 
 NOTES_DIR = Path(__file__).parent.parent / "notes"
 MAX_PAGE_WORDS = 3000
@@ -17,6 +15,7 @@ MAX_RETRIES = 3
 RETRY_DELAY = 2  # seconds
 
 
+@tool
 def web_search(query: str) -> list[dict]:
     """Search the web for a query and return top results.
 
@@ -41,6 +40,7 @@ def web_search(query: str) -> list[dict]:
     return results
 
 
+@tool
 def fetch_page(url: str) -> str:
     """Fetch and extract readable text content from a webpage.
 
@@ -111,6 +111,7 @@ def fetch_page(url: str) -> str:
     return text or "[fetch_page] No readable content found."
 
 
+@tool
 def save_notes(filename: str, content: str) -> str:
     """Save research notes as a markdown file in the notes directory.
 
@@ -137,6 +138,7 @@ def save_notes(filename: str, content: str) -> str:
     return f"Notes saved to: {filepath}"
 
 
+@tool
 def list_saved_notes() -> list[str]:
     """List all previously saved research notes.
 
