@@ -10,3 +10,11 @@ dev-corner/
 .venv
 
 .claude/
+
+
+#Code-graph
+.mcp.json
+.windsurfrules
+AGENTS.md
+CLAUDE.md
+mcp.json
